@@ -473,14 +473,6 @@ class AiCutoutActivity : BaseActivity() {
                 startActivity(intent)
                 finish()
             }
-            .setNeutralButton("Share") { _, _ ->
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = if (isPng) "image/png" else "image/jpeg"
-                    putExtra(Intent.EXTRA_STREAM, savedUri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(shareIntent, "Share Image"))
-            }
             .setNegativeButton("Done") { _, _ ->
                 finish()
             }

@@ -275,16 +275,6 @@ class QuickFixActivity : BaseActivity() {
                 )
                 finish()
             }
-            .setNeutralButton("Share") { _, _ ->
-                AnalyticsManager.logEvent("QuickFix_saved_share")
-                ShareHelper.shareIntent(listOf(savedUri), "image/jpeg", "Share photo")?.let {
-                    try {
-                        startActivity(it)
-                    } catch (e: Exception) {
-                        Toast.makeText(this, "No app available to share", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
             .setNegativeButton("Done") { _, _ -> finish() }
             .setOnDismissListener { dialogShowing = false }
             .show()

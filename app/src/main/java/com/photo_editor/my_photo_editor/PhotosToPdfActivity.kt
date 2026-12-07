@@ -324,17 +324,6 @@ class PhotosToPdfActivity : BaseActivity(), PdfPagesAdapter.Listener {
                     Toast.makeText(this, "No app found to open PDFs", Toast.LENGTH_SHORT).show()
                 }
             }
-            .setNeutralButton("Share") { _, _ ->
-                viewModel.consumeDone()
-                val uri = done.shareUri ?: done.viewUri
-                ShareHelper.shareIntent(listOf(uri), "application/pdf")?.let {
-                    try {
-                        startActivity(it)
-                    } catch (e: ActivityNotFoundException) {
-                        Toast.makeText(this, "No app found to share", Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
             .setNegativeButton("Done") { _, _ ->
                 viewModel.consumeDone()
                 finish()

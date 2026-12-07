@@ -194,6 +194,11 @@
         <item name="cornerSize">@dimen/radius_m</item>
     </style>
 
+    <style name="ShapeAppearance.App.Circle" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
     <style name="ShapeAppearance.App.Large" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">@dimen/radius_l</item>

@@ -1,5 +1,7 @@
 package com.photo_editor.my_photo_editor.ui
 
+import com.photo_editor.my_photo_editor.DocumentScanActivity
+
 import android.app.Activity
 import com.photo_editor.my_photo_editor.utils.appColor
 import android.content.ActivityNotFoundException
@@ -24,9 +26,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import com.photo_editor.my_photo_editor.AiCutoutActivity
 import com.photo_editor.my_photo_editor.BeforeAfterActivity
 import com.photo_editor.my_photo_editor.CleanerActivity
@@ -107,10 +106,12 @@ class StudioFragment : Fragment() {
         if (uri != null && tool != null) openToolWith(tool, uri)
     }
 
-    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+    private val scanLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        val scan = GmsDocumentScanningResult.fromActivityResultIntent(result.data)
-        viewModel.saveScan(scan?.pdf?.uri, scan?.pages?.map { it.imageUri }.orEmpty())
+        val data = result.data ?: return@registerForActivityResult
+        val pdf = data.getStringExtra(DocumentScanActivity.EXTRA_PDF)?.let { Uri.parse(it) }
+        val pages = data.getStringArrayListExtra(DocumentScanActivity.EXTRA_PAGES).orEmpty().map { Uri.parse(it) }
+        viewModel.saveScan(pdf, pages)
     }
 
     override fun onCreateView(
@@ -197,25 +198,9 @@ class StudioFragment : Fragment() {
         }
     }
 
-    /** Google's on-device document scanner: edge detection, crop, clean-up filters, multi-page. */
+    /** The app's own document scanner (camera, corners, clean-up, multi-page PDF). */
     private fun startDocumentScan() {
-        val options = GmsDocumentScannerOptions.Builder()
-            .setGalleryImportAllowed(true)
-            .setPageLimit(50)
-            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-            .build()
-        GmsDocumentScanning.getClient(options)
-            .getStartScanIntent(requireActivity())
-            .addOnSuccessListener { sender ->
-                if (_binding != null) scanLauncher.launch(IntentSenderRequest.Builder(sender).build())
-            }
-            .addOnFailureListener { e ->
-                e.printStackTrace()
-                context?.let {
-                    Toast.makeText(it, "Document scanner isn't available yet. Make sure Google Play services is up to date.", Toast.LENGTH_LONG).show()
-                }
-            }
+        scanLauncher.launch(DocumentScanActivity.intent(requireContext()))
     }
 
     private fun observeViewModel() {
@@ -259,16 +244,6 @@ class StudioFragment : Fragment() {
                 } catch (e: Exception) {
                     e.printStackTrace()
                     Toast.makeText(context, "Couldn't open this PDF", Toast.LENGTH_SHORT).show()
-                }
-            }
-            .setNeutralButton("Share") { _, _ ->
-                try {
-                    ShareHelper.shareIntent(listOf(event.pdfUri), "application/pdf")?.let { startActivity(it) }
-                } catch (e: ActivityNotFoundException) {
-                    Toast.makeText(context, "No app found to share with", Toast.LENGTH_SHORT).show()
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Toast.makeText(context, "Couldn't share this PDF", Toast.LENGTH_SHORT).show()
                 }
             }
         if (event.pageUris.isNotEmpty()) {

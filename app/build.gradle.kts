@@ -14,8 +14,8 @@ android {
         applicationId = "com.photo_editor.my_photo_editor"
         minSdk = 24
         targetSdk = 36
-        versionCode = 7
-        versionName = "1.0.7"
+        versionCode = 8
+        versionName = "1.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -100,10 +100,16 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
     implementation("com.google.android.gms:play-services-mlkit-image-labeling:16.0.8")
     implementation("com.google.android.gms:play-services-mlkit-face-detection:17.1.0")
-    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
+    // Own document scanner (camera screen); edge detection and clean-up are in-app code
+    val cameraxVersion = "1.3.4"
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
     // Any-subject cutout (people, pets, objects) at full resolution, via Play services
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
+    // People albums: MobileFaceNet face embeddings (assets/mobile_face_net.tflite, Apache-2.0)
+    implementation("org.tensorflow:tensorflow-lite:2.16.1")
 
     // Video trimming / mute (same Media3 version as the player)
     implementation("androidx.media3:media3-transformer:1.2.0")

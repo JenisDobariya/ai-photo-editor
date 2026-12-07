@@ -44,6 +44,7 @@ import com.photo_editor.my_photo_editor.ui.videotools.VideoToolsUiState
 import com.photo_editor.my_photo_editor.ui.videotools.VideoToolsViewModel
 import com.photo_editor.my_photo_editor.utils.MediaStoreSaver
 import com.photo_editor.my_photo_editor.utils.ShareHelper
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -62,6 +63,7 @@ import kotlin.math.roundToInt
 class VideoToolsActivity : BaseActivity() {
 
     companion object {
+        private const val PREVIEW_TIMEOUT_MS = 8_000L
         const val EXTRA_VIDEO_URI = "extra_video_uri"
         const val EXTRA_MODE = "extra_mode"
         const val MODE_TRIM = "trim"
@@ -84,6 +86,7 @@ class VideoToolsActivity : BaseActivity() {
     private val viewModel: VideoToolsViewModel by viewModels()
 
     private var player: ExoPlayer? = null
+    private var firstFrameShown = false
     private val handler = Handler(Looper.getMainLooper())
     private val density: Float get() = resources.displayMetrics.density
 
@@ -164,8 +167,18 @@ class VideoToolsActivity : BaseActivity() {
             override fun onPlayerError(error: PlaybackException) {
                 viewModel.onPlayerError()
             }
+
+            override fun onRenderedFirstFrame() {
+                firstFrameShown = true
+            }
         })
         p.prepare()
+        // Some videos (e.g. 4K HEVC from another phone) can't be decoded here: the player then
+        // hangs on a black screen without an error. Say so instead of leaving a dead preview.
+        lifecycleScope.launch {
+            delay(PREVIEW_TIMEOUT_MS)
+            if (!firstFrameShown) viewModel.onPreviewStalled()
+        }
 
         binding.previewContainer.setOnClickListener { togglePlay() }
         binding.btnPlayPause.setOnClickListener { togglePlay() }
@@ -578,9 +591,6 @@ class VideoToolsActivity : BaseActivity() {
             .addRow("Type", if (event.mimeType == "image/gif") "Animated GIF" else "MP4 video")
             .setPositiveButton("Open") { _, _ ->
                 launchSafely(ShareHelper.viewIntent(event.uri, event.mimeType))
-            }
-            .setNeutralButton("Share") { _, _ ->
-                ShareHelper.shareIntent(listOf(event.uri), event.mimeType)?.let { launchSafely(it) }
             }
             .setNegativeButton("Done", null)
             .show()

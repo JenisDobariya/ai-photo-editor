@@ -86,7 +86,11 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
 
     data class Progress(val done: Int, val total: Int, val sharing: Boolean)
 
-    data class Report(val title: String, val message: String)
+    data class Report(
+        val title: String,
+        val message: String,
+        val rows: List<Pair<String, String>> = emptyList()
+    )
 
     sealed class Event {
         data class Message(val text: String) : Event()
@@ -330,14 +334,17 @@ class CompressViewModel(application: Application) : AndroidViewModel(application
             _result.value = Report("Nothing saved", problems.ifEmpty { "No photos were saved" })
             return
         }
-        val summary = buildString {
-            append("Saved ").append(photoCount(done))
-            if (knownInCount > 0) append(" · ").append(formatSize(inBytes)).append(" → ").append(formatSize(outBytes))
-            append("\nPictures/PhotoEditor")
+        val message = buildString {
+            append("Saved as new copies. Your original photos were not changed.")
             if (problems.isNotEmpty()) append("\n\n").append(problems)
         }
+        val rows = buildList {
+            add("Location" to "Pictures/PhotoEditor")
+            add("Photos" to done.toString())
+            if (knownInCount > 0) add("Size" to "${formatSize(inBytes)} → ${formatSize(outBytes)}")
+        }
         AnalyticsManager.logEvent("Compress_saved")
-        _result.value = Report("Copies saved", summary)
+        _result.value = Report("Copies saved", message, rows)
     }
 
     private fun processOne(photo: Photo, options: Options, shareDir: File?, usedNames: MutableSet<String>): Outcome {

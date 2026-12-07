@@ -463,14 +463,6 @@ class CollageActivity : BaseActivity() {
                 startActivity(intent)
                 finish()
             }
-            .setNeutralButton("Share") { _, _ ->
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/jpeg"
-                    putExtra(Intent.EXTRA_STREAM, savedUri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(shareIntent, "Share Collage"))
-            }
             .setNegativeButton("Done") { _, _ ->
                 finish()
             }

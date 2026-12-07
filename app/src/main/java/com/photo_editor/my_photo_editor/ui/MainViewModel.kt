@@ -16,6 +16,7 @@ import com.photo_editor.my_photo_editor.model.Memory
 import com.photo_editor.my_photo_editor.model.SortOrder
 import com.photo_editor.my_photo_editor.model.ThingCollection
 import com.photo_editor.my_photo_editor.repository.SmartIndexRepository
+import com.photo_editor.my_photo_editor.repository.PeopleRepository
 import com.photo_editor.my_photo_editor.utils.GalleryPreferences
 import com.photo_editor.my_photo_editor.utils.SmartLabels
 import kotlinx.coroutines.Dispatchers
@@ -204,6 +205,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /** "People" albums: photos grouped by the faces found on them, biggest groups first. */
+    val people: StateFlow<List<PeopleRepository.Person>> =
+        combine(PeopleRepository.people, libraryMedia) { people, media ->
+            // Drop photos deleted or locked since the last grouping pass.
+            val visible = media.mapTo(HashSet(media.size)) { it.uri }
+            people.mapNotNull { p ->
+                val uris = p.uris.filter { it in visible }
+                when {
+                    uris.size < MIN_PERSON_PHOTOS -> null
+                    uris.size == p.uris.size -> p
+                    else -> p.copy(uris = uris)
+                }
+            }
+        }.flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val peopleProgress: StateFlow<PeopleRepository.Progress> = PeopleRepository.progress
+
     /** "On this day" memories: photos taken around today's date in previous years. */
     val memories: StateFlow<List<Memory>> = libraryMedia
         .map { buildMemories(it) }
@@ -318,6 +337,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isLoading.value = false
             // Analyse new/changed photos in the background (labels, duplicates, blur).
             SmartIndexRepository.sync(getApplication(), mediaList)
+            PeopleRepository.sync(getApplication(), mediaList)
         }
     }
 
@@ -328,6 +348,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val FAVORITE_WORDS = listOf("favorites", "favourites", "favs")
         const val MIN_THING_PHOTOS = 3
         const val MAX_THINGS = 14
+        const val MIN_PERSON_PHOTOS = 2
     }
 
     private fun fetchMedia(): List<MediaFile> {

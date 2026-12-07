@@ -18,6 +18,9 @@ private const val PHONE_WIDTH_DP = 400f
 /** Smallest cell (dp) of the 3-per-row thumbnail grids (Recycle Bin, Locked Folder, Clean up, PDF). */
 const val GRID_CELL_DP = 130
 
+/** Smallest person cell (dp) on the People screen (4 per row on phones). */
+const val PERSON_CELL_DP = 96
+
 /** Smallest album card (dp) in the Albums tab (2 per row on phones). */
 const val ALBUM_CELL_DP = 180
 

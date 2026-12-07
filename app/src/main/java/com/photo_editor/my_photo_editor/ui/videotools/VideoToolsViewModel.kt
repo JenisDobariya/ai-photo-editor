@@ -223,6 +223,13 @@ class VideoToolsViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** No frame could be shown for a while; with no thumbnails either, the format isn't playable here. */
+    fun onPreviewStalled() {
+        if (_thumbnails.value.isEmpty() && _state.value.loadError == null) {
+            _state.update { it.copy(loadError = "This phone can't play this video's format, so it can't be edited here.") }
+        }
+    }
+
     private suspend fun loadThumbnails(uri: Uri, durationMs: Long) {
         val thumbs = withContext(Dispatchers.IO) {
             val list = ArrayList<Bitmap>(THUMB_COUNT)

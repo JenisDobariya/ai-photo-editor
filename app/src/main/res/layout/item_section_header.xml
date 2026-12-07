@@ -25,4 +25,20 @@
         android:textColor="@color/lumina_text_tertiary"
         android:textSize="12sp"
         tools:text="18 albums" />
+
+    <!-- Optional action at the end of the header (e.g. "See all" for People). -->
+    <TextView
+        android:id="@+id/tvSectionAction"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:background="?attr/selectableItemBackground"
+        android:minHeight="32dp"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="4dp"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="See all"
+        tools:visibility="visible" />
 </LinearLayout>

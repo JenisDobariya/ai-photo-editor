@@ -176,7 +176,6 @@ class MediaGridAdapter(
 
         init {
             list.adapter = adapter
-            list.setHasFixedSize(true)
         }
 
         fun bind(item: GridItem.Memories) {

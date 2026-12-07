@@ -22,8 +22,11 @@ import com.photo_editor.my_photo_editor.AlbumDetailActivity
 import com.photo_editor.my_photo_editor.CleanerActivity
 import com.photo_editor.my_photo_editor.model.ThingCollection
 import com.photo_editor.my_photo_editor.repository.SmartIndexRepository
+import com.photo_editor.my_photo_editor.repository.PeopleRepository
+import com.photo_editor.my_photo_editor.ui.gallery.FaceCropTransformation
 import com.photo_editor.my_photo_editor.HiddenMediaActivity
 import com.photo_editor.my_photo_editor.PhotoDetailActivity
+import com.photo_editor.my_photo_editor.PeopleActivity
 import com.photo_editor.my_photo_editor.R
 import com.photo_editor.my_photo_editor.TrashActivity
 import com.photo_editor.my_photo_editor.databinding.FragmentMediaGridBinding
@@ -88,6 +91,16 @@ class FoldersFragment : Fragment() {
                             PhotoDetailActivity.cappedUriList(thing.uris.map { it.toString() })
                         )
                 )
+            },
+            onPersonClick = { person, title ->
+                AnalyticsManager.logEvent("Folders_person_click")
+                PeopleActivity.openPerson(requireContext(), person, title)
+            },
+            onSectionAction = { action ->
+                if (action == SectionAction.SEE_ALL_PEOPLE) {
+                    AnalyticsManager.logEvent("Folders_people_see_all")
+                    startActivity(Intent(requireContext(), PeopleActivity::class.java))
+                }
             }
         )
 
@@ -143,13 +156,15 @@ class FoldersFragment : Fragment() {
                 launch {
                     combine(
                         viewModel.libraryMedia, viewModel.albumSort, viewModel.searchQuery,
-                        viewModel.things,
+                        combine(viewModel.things, viewModel.people, viewModel.peopleProgress.map { p ->
+                            if (p.running) p.copy(done = p.done - p.done % 25) else p
+                        }.distinctUntilChanged()) { t, p, pp -> Triple(t, p, pp) },
                         // Progress ticks per photo; refresh the list only every 25 photos.
                         viewModel.indexProgress
                             .map { p -> if (p.running) p.copy(done = p.done - p.done % 25) else p }
                             .distinctUntilChanged()
-                    ) { media, sort, query, things, progress ->
-                        AlbumsInput(media, sort, query, things, progress)
+                    ) { media, sort, query, smart, progress ->
+                        AlbumsInput(media, sort, query, smart.first, smart.second, smart.third, progress)
                     }.collectLatest { input ->
                         processAndShowAlbums(input)
                     }
@@ -171,6 +186,8 @@ class FoldersFragment : Fragment() {
         val sort: AlbumSort,
         val query: String,
         val things: List<ThingCollection>,
+        val people: List<PeopleRepository.Person>,
+        val peopleProgress: PeopleRepository.Progress,
         val progress: SmartIndexRepository.Progress
     )
 
@@ -198,6 +215,20 @@ class FoldersFragment : Fragment() {
                         )
                     )
                 )
+
+                // On-device "People" albums, grouped by face.
+                val peopleScan = input.peopleProgress
+                val scanning = peopleScan.running && peopleScan.total > 0
+                if (input.people.isNotEmpty()) {
+                    val hint = if (scanning) "Finding people ${peopleScan.done}/${peopleScan.total}"
+                    else if (input.people.size == 1) "1 person" else "${input.people.size} people"
+                    val seeAll = if (input.people.size > PEOPLE_IN_ROW) SectionAction.SEE_ALL_PEOPLE else null
+                    // With "See all" the header shows only the link (scan progress still shows while scanning).
+                    items.add(Row.Section("People", if (seeAll != null && !scanning) null else hint, seeAll))
+                    items.add(Row.People(input.people.take(PEOPLE_IN_ROW)))
+                } else if (scanning) {
+                    items.add(Row.Section("People", "Finding people ${peopleScan.done}/${peopleScan.total}"))
+                }
 
                 // On-device "Things" albums (Dogs, Food, Beach…) from image labels.
                 val progress = input.progress
@@ -240,6 +271,11 @@ class FoldersFragment : Fragment() {
         albumAdapter.updateRows(rows.first)
     }
 
+    private companion object {
+        /** People shown in the Albums tab row; the rest are on the People screen. */
+        const val PEOPLE_IN_ROW = 10
+    }
+
     private fun countText(count: Int) = if (count == 1) "1 item" else "$count items"
 
     override fun onDestroyView() {
@@ -266,17 +302,23 @@ class FoldersFragment : Fragment() {
         val tint: Int
     )
 
+    /** A link at the end of a section header. */
+    enum class SectionAction(val label: String) { SEE_ALL_PEOPLE("See all") }
+
     sealed class Row {
-        data class Section(val title: String, val count: String?) : Row()
+        data class Section(val title: String, val count: String?, val action: SectionAction? = null) : Row()
         data class Smart(val items: List<SmartCollection>) : Row()
         data class Things(val items: List<ThingCollection>) : Row()
+        data class People(val items: List<PeopleRepository.Person>) : Row()
         data class Album(val album: AlbumItem) : Row()
     }
 
     class AlbumAdapter(
         private val onAlbumClick: (AlbumItem) -> Unit,
         private val onSmartClick: (SmartCollection) -> Unit,
-        private val onThingClick: (ThingCollection) -> Unit
+        private val onThingClick: (ThingCollection) -> Unit,
+        private val onPersonClick: (PeopleRepository.Person, String) -> Unit,
+        private val onSectionAction: (SectionAction) -> Unit
     ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
         private var rows: List<Row> = emptyList()
@@ -291,7 +333,15 @@ class FoldersFragment : Fragment() {
             is Row.Section -> TYPE_SECTION
             is Row.Smart -> TYPE_SMART
             is Row.Things -> TYPE_THINGS
+            is Row.People -> TYPE_PEOPLE
             is Row.Album -> TYPE_ALBUM
+        }
+
+        class PeopleRowViewHolder(view: View, onClick: (PeopleRepository.Person, String) -> Unit) : RecyclerView.ViewHolder(view) {
+            val adapter = PeopleAdapter(onClick)
+            init {
+                (view as RecyclerView).adapter = adapter
+            }
         }
 
         class ThingsRowViewHolder(view: View, onClick: (ThingCollection) -> Unit) : RecyclerView.ViewHolder(view) {
@@ -304,6 +354,7 @@ class FoldersFragment : Fragment() {
         class SectionViewHolder(view: View) : RecyclerView.ViewHolder(view) {
             val title: TextView = view.findViewById(R.id.tvSectionTitle)
             val count: TextView = view.findViewById(R.id.tvSectionCount)
+            val action: TextView = view.findViewById(R.id.tvSectionAction)
         }
 
         class SmartRowViewHolder(view: View, onClick: (SmartCollection) -> Unit) : RecyclerView.ViewHolder(view) {
@@ -326,6 +377,7 @@ class FoldersFragment : Fragment() {
                 TYPE_SECTION -> SectionViewHolder(inflater.inflate(R.layout.item_section_header, parent, false))
                 TYPE_SMART -> SmartRowViewHolder(inflater.inflate(R.layout.item_smart_row, parent, false), onSmartClick)
                 TYPE_THINGS -> ThingsRowViewHolder(inflater.inflate(R.layout.item_smart_row, parent, false), onThingClick)
+                TYPE_PEOPLE -> PeopleRowViewHolder(inflater.inflate(R.layout.item_smart_row, parent, false), onPersonClick)
                 else -> AlbumViewHolder(inflater.inflate(R.layout.item_album, parent, false))
             }
         }
@@ -336,9 +388,17 @@ class FoldersFragment : Fragment() {
                     title.text = row.title
                     count.text = row.count
                     count.isVisible = row.count != null
+                    action.isVisible = row.action != null
+                    action.text = row.action?.label
+                    action.setTextColor(action.context.accentColor)
+                    action.setOnClickListener { row.action?.let(onSectionAction) }
                 }
                 is Row.Smart -> (holder as SmartRowViewHolder).adapter.submit(row.items)
                 is Row.Things -> (holder as ThingsRowViewHolder).adapter.submit(row.items)
+                is Row.People -> (holder as PeopleRowViewHolder).let { h ->
+                    // The biggest groups come first: show them again whenever the people change.
+                    if (h.adapter.submit(row.items)) (h.itemView as RecyclerView).scrollToPosition(0)
+                }
                 is Row.Album -> (holder as AlbumViewHolder).apply {
                     val album = row.album
                     nameView.text = album.name
@@ -358,6 +418,7 @@ class FoldersFragment : Fragment() {
             const val TYPE_SMART = 1
             const val TYPE_ALBUM = 2
             const val TYPE_THINGS = 3
+            const val TYPE_PEOPLE = 4
         }
     }
 
@@ -391,6 +452,55 @@ class FoldersFragment : Fragment() {
         }
 
         override fun getItemCount() = items.size
+    }
+
+    /** Round face cards. [fillWidth] = grid cells (People screen) instead of a fixed-width row. */
+    class PeopleAdapter(
+        private val onClick: (PeopleRepository.Person, String) -> Unit,
+        private val fillWidth: Boolean = false
+    ) : RecyclerView.Adapter<PeopleAdapter.VH>() {
+        private var items: List<PeopleRepository.Person> = emptyList()
+
+        /** Returns true when the list changed. */
+        fun submit(newItems: List<PeopleRepository.Person>): Boolean {
+            if (newItems == items) return false
+            items = newItems
+            @Suppress("NotifyDataSetChanged")
+            notifyDataSetChanged()
+            return true
+        }
+
+        class VH(view: View) : RecyclerView.ViewHolder(view) {
+            val face: ImageView = view.findViewById(R.id.ivPersonFace)
+            val count: TextView = view.findViewById(R.id.tvPersonCount)
+        }
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_person_card, parent, false)
+            if (fillWidth) view.layoutParams = view.layoutParams.apply { width = ViewGroup.LayoutParams.MATCH_PARENT }
+            return VH(view)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val person = items[position]
+            holder.face.load(person.coverUri) {
+                crossfade(150)
+                size(FACE_DECODE_PX)
+                transformations(FaceCropTransformation(person.coverBox))
+                error(R.drawable.thumb_error)
+            }
+            holder.count.text = if (person.uris.size == 1) "1 photo" else "${person.uris.size} photos"
+            val title = "Person ${position + 1}"
+            holder.itemView.contentDescription = "$title, ${holder.count.text}"
+            holder.itemView.setOnClickListener { onClick(person, title) }
+        }
+
+        override fun getItemCount() = items.size
+
+        private companion object {
+            /** Decode big enough that a small face still crops to a sharp 72dp avatar. */
+            const val FACE_DECODE_PX = 1080
+        }
     }
 
     class SmartAdapter(

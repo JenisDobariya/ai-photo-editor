@@ -282,6 +282,7 @@ class CompressActivity : BaseActivity() {
             .setIcon(R.drawable.ic_g_check_circle, R.color.lumina_teal)
             .setTitle(report.title)
             .setMessage(report.message)
+            .apply { report.rows.forEach { (label, value) -> addRow(label, value) } }
             .setPositiveButton("Done") { _, _ ->
                 viewModel.consumeResult()
                 finish()

@@ -122,7 +122,11 @@ class FaceOverlayView @JvmOverloads constructor(
     }
 
     private fun drawBadge(canvas: Canvas, rect: RectF, isSel: Boolean) {
-        val radius = 10f * density
+        // Sized to the face so the badges of a crowded group photo don't hide the blur
+        // or each other.
+        val radius = (min(rect.width(), rect.height()) * 0.2f).coerceIn(4f * density, 10f * density)
+        tickPaint.strokeWidth = radius * 0.2f
+        badgeRing.strokeWidth = radius * 0.15f
         // On the outline, near the top-right "corner" of the rounded shape.
         val cx = (rect.right - rect.width() * 0.15f).coerceIn(radius, width - radius)
         val cy = (rect.top + rect.height() * 0.15f).coerceIn(radius, height - radius)
@@ -167,17 +171,20 @@ class FaceOverlayView @JvmOverloads constructor(
         if (sc <= 0f) return -1
         val minHalf = 24f * density
         var best = -1
-        var bestArea = Float.MAX_VALUE
+        var bestDist = Float.MAX_VALUE
         regions.forEachIndexed { i, region ->
             mapToView(region, sc, tmpRect)
             // Small faces still get a finger-sized target.
             val padX = ((minHalf * 2 - tmpRect.width()) / 2f).coerceAtLeast(0f)
             val padY = ((minHalf * 2 - tmpRect.height()) / 2f).coerceAtLeast(0f)
-            val area = tmpRect.width() * tmpRect.height()
             tmpRect.inset(-padX, -padY)
-            if (tmpRect.contains(x, y) && area < bestArea) {
+            // Overlapping faces: the one whose centre is nearest the finger wins.
+            val dx = x - tmpRect.centerX()
+            val dy = y - tmpRect.centerY()
+            val dist = dx * dx + dy * dy
+            if (tmpRect.contains(x, y) && dist < bestDist) {
                 best = i
-                bestArea = area
+                bestDist = dist
             }
         }
         return best

@@ -252,18 +252,60 @@ class QuickFixViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /**
+     * Finds faces in one whole-photo pass plus a pass over overlapping 2x2 tiles, so the small
+     * faces of a crowded group photo (missed at whole-photo scale) are found too. Duplicates
+     * of the same face from different passes are merged.
+     */
     private suspend fun detect(bitmap: Bitmap): List<RectF> {
         val options = FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
-            .setMinFaceSize(0.05f)
+            .setMinFaceSize(0.02f)
             .build()
         val detector = FaceDetection.getClient(options)
         try {
-            val task: Task<List<Face>> = detector.process(InputImage.fromBitmap(bitmap, 0))
-            return task.await().map { RectF(it.boundingBox) }
+            val found = ArrayList<RectF>()
+            val whole: Task<List<Face>> = detector.process(InputImage.fromBitmap(bitmap, 0))
+            whole.await().forEach { found.add(RectF(it.boundingBox)) }
+
+            val w = bitmap.width
+            val h = bitmap.height
+            if (minOf(w, h) >= TILE_MIN_PX) {
+                val tw = (w * 0.6f).toInt()
+                val th = (h * 0.6f).toInt()
+                for (ty in intArrayOf(0, h - th)) for (tx in intArrayOf(0, w - tw)) {
+                    val tile = withContext(Dispatchers.Default) { Bitmap.createBitmap(bitmap, tx, ty, tw, th) }
+                    try {
+                        detector.process(InputImage.fromBitmap(tile, 0)).await().forEach { f ->
+                            val b = f.boundingBox
+                            // Skip faces cut by the tile edge; another pass sees them whole.
+                            val cut = (b.left <= 1 && tx > 0) || (b.top <= 1 && ty > 0) ||
+                                (b.right >= tw - 1 && tx + tw < w) || (b.bottom >= th - 1 && ty + th < h)
+                            if (!cut) found.add(RectF(b).apply { offset(tx.toFloat(), ty.toFloat()) })
+                        }
+                    } finally {
+                        tile.recycle()
+                    }
+                }
+            }
+            return mergeDuplicates(found)
         } finally {
             detector.close()
         }
+    }
+
+    /** Keeps one box per face: a box mostly covered by an already kept one is dropped. */
+    private fun mergeDuplicates(boxes: List<RectF>): List<RectF> {
+        val kept = ArrayList<RectF>()
+        for (b in boxes.sortedByDescending { it.width() * it.height() }) {
+            val area = b.width() * b.height()
+            val dup = kept.any { k ->
+                val i = RectF()
+                i.setIntersect(k, b) && i.width() * i.height() >= 0.5f * minOf(area, k.width() * k.height())
+            }
+            if (!dup) kept.add(b)
+        }
+        return kept.sortedWith(compareBy({ it.top }, { it.left }))
     }
 
     fun toggleFace(index: Int) {
@@ -476,7 +518,8 @@ class QuickFixViewModel(application: Application) : AndroidViewModel(application
         const val PREVIEW_SIZE = 1600
         const val FULL_SIZE = 4096
         private const val SLIDER_DEBOUNCE_MS = 60L
-        private const val DETECT_TIMEOUT_MS = 20_000L
+        private const val DETECT_TIMEOUT_MS = 30_000L
+        private const val TILE_MIN_PX = 600
         const val MSG_DETECTOR_NOT_READY = "Face detection is getting ready, try again in a minute"
     }
 }

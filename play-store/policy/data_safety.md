@@ -1,6 +1,6 @@
-# Data safety answers: Gallerai 1.0.6
+# Data safety answers: Gallerai 1.0.8
 
-Play Console → **App content → Data safety**. These answers match what the app's code and libraries actually do in version 1.0.6.
+Play Console → **App content → Data safety**. These answers match what the app's code and libraries actually do in version 1.0.8. **No change from 1.0.6/1.0.7 is needed**: the new camera scanner and People albums keep all data on the device.
 
 ## Overview questions
 | Question | Answer |
@@ -23,6 +23,8 @@ Collected by **Firebase Analytics / Remote Config** and **Google Play services (
 - **Photos and videos.** They are read and processed on the device only and never leave it.
 - **Location.** Photo GPS is only read on the device for the info sheet and "Share without location", and is never sent anywhere.
 - **Advertising ID.** It was removed in 1.0.6 (the app has no ads).
+- **Photos (camera scans).** Added in 1.0.8: the camera is used only by Scan document, and pictures are processed and saved on the device. Nothing is sent, so it is not "collected".
+- **Face data (People albums).** Added in 1.0.8: face descriptions are created and kept on the device only, never sent, so they are not "collected". This is disclosed in the privacy policy (section 3). Play's definition of collected data covers only data sent off the device.
 
 ## Related declarations
 - **Advertising ID** (App content → Advertising ID): **No**, the app does not use an advertising ID.

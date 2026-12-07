@@ -1,6 +1,6 @@
 # Privacy Policy for Gallerai: Photos, Video & AI
 
-**Effective date:** 24 November 2026
+**Effective date:** 7 December 2026
 **App:** Gallerai: Photos, Video & AI (Android, package `com.photo_editor.my_photo_editor`)
 **Developer:** mydjearth
 **Contact:** mydjearth@gmail.com
@@ -11,7 +11,8 @@ This Privacy Policy explains what information Gallerai ("the app", "we", "our") 
 
 ## 1. Summary
 - Your **photos and videos stay on your device.** We do not upload, store or share them on any server.
-- All editing and AI features (AI Cutout, Copy text, smart search, face blur, auto enhance, clean up, document scan) **run on your device**.
+- All editing and AI features (AI Cutout, Copy text, smart search, People albums, face blur, auto enhance, clean up, document scan) **run on your device**.
+- The **camera** is used only when you scan a document, and the pictures stay on your device.
 - We use **Google Firebase Analytics** to understand how the app is used, which collects limited usage and device information.
 - The app has **no ads**, does **not** use the advertising ID, and does **not sell** any data.
 - **No account** or sign-in is required.
@@ -26,6 +27,7 @@ This Privacy Policy explains what information Gallerai ("the app", "we", "our") 
 | **Selected photos access** (`READ_MEDIA_VISUAL_USER_SELECTED`, Android 14+) | Lets you allow access to only the photos you choose, if you prefer. |
 | **Photo location** (`ACCESS_MEDIA_LOCATION`) | To show where a photo was taken in its details, and to remove that location when you use "Share without location". The location is read on your device only and is never sent anywhere. |
 | **Storage write** (`WRITE_EXTERNAL_STORAGE`, Android 10 and older only) | To save edited photos, PDFs, compressed images, GIFs and trimmed videos as new files on your device. |
+| **Camera** (`CAMERA`) | Only for **Scan document**: to take pictures of pages you want to scan. It is asked for the first time you open the scanner and is not used anywhere else. Pictures are processed and saved on your device only. You can also scan from existing photos without allowing the camera. |
 | **Internet and network state** | Used by Google Firebase (analytics and app configuration) and by Google Play services to download the on-device AI models once. Your photos are never uploaded. |
 
 You can change or revoke these permissions at any time in your device's **Settings → Apps → Gallerai → Permissions**.
@@ -38,6 +40,8 @@ The following is processed **locally** and is **never collected by us or sent to
 - **Photos and videos:** viewing, editing, cutouts, filters, collages, PDFs, compression, video trimming and GIF creation all happen on your device. Edited results are saved as **new files**; your originals are not overwritten unless you choose to move, rename or delete them.
 - **On-device AI analysis:** to power smart search, "Things" albums and the Clean up tool, the app analyses your photos on your device (image labels, similarity and blur checks). These results are stored in a private database inside the app on your device.
 - **Text recognition and face detection:** Copy text and Blur faces analyse the photo on your device.
+- **People albums (face grouping):** to group photos of the same person, the app finds faces in your photos and creates a numeric face description for each face, using a model built into the app. These descriptions are used only to put similar faces together on your device. They are stored in the app's private database on your device, are **never uploaded or shared**, are **not linked to names or identities**, and are not used to identify who anyone is. They are deleted when you clear the app's data or uninstall the app.
+- **Document scanning:** camera pictures and imported photos are straightened, cleaned up and turned into a PDF on your device. Temporary pictures are kept only in the app's private cache until the scan is finished; the PDF is saved to your device's Documents folder.
 - **Photo location (EXIF GPS):** read only to display it and to remove it when sharing.
 - **Locked Folder:** the list of items you hide is stored only inside the app on your device, protected by your device screen lock. Files are hidden inside the app; they are not uploaded or encrypted by the app.
 - **Recycle Bin:** uses the Android system Recycle Bin on your device (Android 11+).
@@ -81,7 +85,7 @@ Information is shared only:
 ---
 
 ## 7. Data retention and deletion
-- Data on your device (analysis results, Locked Folder list, settings) is deleted when you **clear the app's data or uninstall the app**.
+- Data on your device (analysis results, People face descriptions, Locked Folder list, settings) is deleted when you **clear the app's data or uninstall the app**.
 - Analytics data is kept by Google Firebase for a limited period according to its data retention settings, and then deleted automatically.
 - To ask about or request deletion of analytics data linked to your device, contact us at **mydjearth@gmail.com**.
 

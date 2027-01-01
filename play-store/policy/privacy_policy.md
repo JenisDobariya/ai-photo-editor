@@ -1,6 +1,6 @@
 # Privacy Policy for Gallerai: Photos, Video & AI
 
-**Effective date:** 7 December 2026
+**Effective date:** 1 January 2027
 **App:** Gallerai: Photos, Video & AI (Android, package `com.photo_editor.my_photo_editor`)
 **Developer:** mydjearth
 **Contact:** mydjearth@gmail.com
